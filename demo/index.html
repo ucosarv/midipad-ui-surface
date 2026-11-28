@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>midipad-ui-surface 実機テストツール (Launchpad / LinnStrument / Push 3)</title>
+    <style>
+    :root {
+      --bg: #111318;
+      --panel: #1a1d26;
+      --border: #2c3140;
+      --text: #e6e9f2;
+      --muted: #8e96ad;
+      --accent: #3b82f6;
+      --danger: #ef4444;
+      --ok: #22c55e;
+    }
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI",
+        "Hiragino Kaku Gothic ProN", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    header {
+      padding: 16px 24px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: #151821;
+    }
+    header h1 {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 700;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      background: #232836;
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+    .badge.connected {
+      border-color: var(--ok);
+      color: #86efac;
+    }
+    .badge.warn {
+      border-color: #f59e0b;
+      color: #fcd34d;
+    }
+
+    main {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 20px 24px 40px;
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 16px;
+    }
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+    }
+    .panel h2 {
+      margin: 0 0 12px;
+      font-size: 14px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: flex-end;
+    }
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 180px;
+      flex: 1;
+    }
+    label {
+      font-size: 12px;
+      color: var(--muted);
+    }
+    select,
+    button {
+      font: inherit;
+      font-size: 13px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: #12151d;
+      color: var(--text);
+      padding: 8px 10px;
+    }
+    button {
+      cursor: pointer;
+      background: #232838;
+      font-weight: 600;
+      transition: background 0.12s, border-color 0.12s;
+    }
+    button:hover:not(:disabled) {
+      background: #2d3448;
+    }
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+    button.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    button.primary:hover:not(:disabled) {
+      background: #2563eb;
+    }
+    button.danger {
+      background: #3b1d24;
+      border-color: #7f1d1d;
+      color: #fca5a5;
+    }
+    button.danger:hover:not(:disabled) {
+      background: #52202b;
+    }
+
+    .workspace {
+      display: grid;
+      grid-template-columns: minmax(0, 1.5fr) minmax(300px, 1fr);
+      gap: 16px;
+      align-items: start;
+    }
+    @media (max-width: 960px) {
+      .workspace {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .palette {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+    .swatch {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 10px;
+      font-size: 12px;
+      border-radius: 6px;
+      border: 2px solid transparent;
+      background: #12151d;
+    }
+    .swatch.active {
+      border-color: #fff;
+      background: #252b3b;
+    }
+    .dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 3px;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+    }
+
+    .grid-wrap {
+      overflow-x: auto;
+      padding: 8px 0;
+    }
+    .pad-grid {
+      display: grid;
+      gap: 6px;
+      width: fit-content;
+      margin: 0 auto;
+    }
+    .pad-cell {
+      width: 48px;
+      height: 48px;
+      border-radius: 7px;
+      border: 2px solid #2e3446;
+      background: #141720;
+      color: rgba(255, 255, 255, 0.72);
+      font-size: 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      user-select: none;
+      cursor: pointer;
+      position: relative;
+      transition: transform 0.06s, box-shadow 0.08s;
+    }
+    .pad-grid.wide .pad-cell {
+      width: 38px;
+      height: 38px;
+      font-size: 9px;
+    }
+    .pad-grid.ultra-wide .pad-cell {
+      width: 28px;
+      height: 30px;
+      font-size: 8px;
+    }
+    .pad-cell.pressed {
+      transform: scale(0.93);
+      border-color: #fff !important;
+      box-shadow: 0 0 12px rgba(255, 255, 255, 0.55);
+    }
+    .pad-cell .mode-tag {
+      font-size: 8px;
+      opacity: 0.85;
+      font-weight: 700;
+    }
+
+    .controls-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    .checkbox-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+      color: var(--text);
+      cursor: pointer;
+      padding: 4px 0;
+    }
+
+    .log-box {
+      height: 360px;
+      overflow-y: auto;
+      background: #0d0f14;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 10px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12px;
+      white-space: pre-wrap;
+    }
+    .log-line {
+      margin: 0 0 3px;
+    }
+    .log-line.in {
+      color: #7dd3fc;
+    }
+    .log-line.out {
+      color: #c4b5fd;
+    }
+    .log-line.sys {
+      color: #86efac;
+    }
+    .log-line.err {
+      color: #fca5a5;
+    }
+
+    .note {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 8px;
+    }
+
+    .wizard-card {
+      margin-top: 12px;
+      padding: 14px;
+      border-radius: 8px;
+      background: #12151d;
+      border: 1px solid var(--border);
+    }
+    .wizard-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .wizard-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: #fff;
+    }
+    .wizard-question {
+      margin: 10px 0;
+      padding: 10px 12px;
+      border-left: 3px solid var(--accent);
+      background: #171c28;
+      font-size: 13px;
+    }
+    .wizard-checks {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 8px 0;
+    }
+    textarea,
+    input[type="text"] {
+      width: 100%;
+      font: inherit;
+      font-size: 13px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: #0d0f14;
+      color: var(--text);
+      padding: 8px 10px;
+    }
+    .report-textarea {
+      height: 240px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12px;
+      margin-top: 8px;
+    }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>midipad-ui-surface 実機テストツール</h1>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <span id="statusBadge" class="badge">未接続</span>
+        <span id="sysexBadge" class="badge">SysEx: 未取得</span>
+        <span id="driverBadge" class="badge">Driver: -</span>
+      </div>
+    </header>
+
+    <main>
+      <section class="panel">
+        <h2>1. MIDI 接続設定</h2>
+        <div class="row">
+          <button id="scanBtn" class="primary">MIDI ポートをスキャン</button>
+          <div class="field">
+            <label for="inputSelect">MIDI 入力ポート</label>
+            <select id="inputSelect"
+              disabled><option value="">（スキャンしてください）</option></select>
+          </div>
+          <div class="field">
+            <label for="outputSelect">MIDI 出力ポート</label>
+            <select id="outputSelect"
+              disabled><option value="">（スキャンしてください）</option></select>
+          </div>
+          <div class="field" style="max-width: 240px;">
+            <label for="driverSelect">ドライバ指定</label>
+            <select id="driverSelect">
+              <option value="auto">自動判別 (auto)</option>
+              <option value="launchpad-x">Launchpad X (Programmer Mode)</option>
+              <option
+                value="launchpad-mini-mk3">Launchpad Mini Mk3 (Programmer Mode)</option>
+              <option
+                value="launchpad-pro-mk3">Launchpad Pro Mk3 (Programmer Mode)</option>
+              <option value="linnstrument-128">LinnStrument 128 (16×8)</option>
+              <option
+                value="linnstrument-200">LinnStrument (200) (25×8)</option>
+              <option value="ableton-push-3">Ableton Push 3 (8×8)</option>
+              <option
+                value="drum-rack">ドラムラック配列 (フォールバック)</option>
+            </select>
+          </div>
+          <button id="connectBtn" class="primary" disabled>接続</button>
+          <button id="disconnectBtn" class="danger"
+            disabled>切断 (dispose)</button>
+        </div>
+        <div class="note">
+        ヒント: Launchpad X / Mini Mk3 の Programmer Mode は通常「DAW」ではない方の MIDI ポートを使用します。LinnStrument 128 の入力座標テストは本体を <strong>Channel Per Row</strong>（デフォルト: 左下ノート 30 / 行オフセット +5）に設定してください。
+      </div>
+      </section>
+
+      <section class="panel" id="wizardPanel">
+        <div
+          style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;"
+        >
+          <div>
+            <h2 style="margin:0;">対話式テスト・レポート作成モード</h2>
+            <div class="note" style="margin-top:4px;">
+              実機を接続した状態で開始すると、6つの確認テストを順番に案内し、共有用の Markdown レポートを自動作成します。
+            </div>
+          </div>
+          <div style="display:flex; gap:8px;">
+            <button id="wizardStartBtn" class="primary" disabled>
+              対話式テストを開始
+            </button>
+            <button id="wizardAbortBtn" class="danger" style="display:none;">
+              テストを中止
+            </button>
+          </div>
+        </div>
+
+        <div id="wizardStepCard" class="wizard-card" style="display:none;">
+          <div class="wizard-header">
+            <span id="wizardStepTitle" class="wizard-title"></span>
+            <span id="wizardProgressBadge" class="badge"></span>
+          </div>
+          <div id="wizardInstruction"
+            style="font-size:13px; color:var(--muted);"></div>
+          <div id="wizardInputStatus" class="wizard-checks"
+            style="display:none;"></div>
+          <div id="wizardDisposeAction" style="display:none; margin:10px 0;">
+            <button id="wizardRunDisposeBtn" class="danger">
+              切断 (dispose) を実行して確認する
+            </button>
+          </div>
+          <div id="wizardQuestion" class="wizard-question"></div>
+          <div style="margin-bottom:10px;">
+            <label for="wizardCommentInput">
+              補足コメント（任意：気になった点・色味・ズレなど）
+            </label>
+            <input
+              id="wizardCommentInput"
+              type="text"
+              placeholder="例: 問題なし / オレンジが少し暗め / 左下が反応しない 等"
+            />
+          </div>
+          <div class="controls-bar" style="margin-bottom:0;">
+            <button id="wizardPassBtn" class="primary">はい (OK)</button>
+            <button id="wizardFailBtn" class="danger">いいえ (NG)</button>
+            <button id="wizardSkipBtn">スキップ</button>
+            <button id="wizardRetryStepBtn">パターン再送信</button>
+          </div>
+        </div>
+
+        <div id="wizardReportCard" class="wizard-card" style="display:none;">
+          <div class="wizard-header">
+            <span class="wizard-title">テスト完了 — Markdown レポート</span>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <button id="wizardCopyBtn"
+                class="primary">レポートをコピー</button>
+              <button id="wizardDownloadBtn">.md ファイル保存</button>
+              <button id="wizardResetBtn">閉じる</button>
+            </div>
+          </div>
+          <div style="margin-bottom:8px;">
+            <label for="wizardFinalNoteInput">
+              全体メモ（任意：入力するとレポートに即反映されます）
+            </label>
+            <input
+              id="wizardFinalNoteInput"
+              type="text"
+              placeholder="例: Push 3 スタンドアロンモードではなくコントロールモードで確認"
+            />
+          </div>
+          <textarea
+            id="wizardReportOutput"
+            class="report-textarea"
+            readonly
+          ></textarea>
+        </div>
+      </section>
+
+      <div class="workspace">
+        <section class="panel">
+          <h2>2. パッドグリッド（左下原点 0,0）</h2>
+
+          <div class="palette" id="colorPalette"></div>
+
+          <div class="controls-bar">
+            <label for="modeSelect">点灯モード:</label>
+            <select id="modeSelect">
+              <option value="static">Static（常時点灯）</option>
+              <option value="flash">Flash（点滅）</option>
+              <option value="pulse">Pulse（明滅）</option>
+            </select>
+            <label for="flashColorSelect">Flash 第2色:</label>
+            <select id="flashColorSelect"></select>
+            <label class="checkbox-label">
+            <input type="checkbox" id="toggleOnPressCheck" checked />
+            実機押下でトグル点灯
+          </label>
+          </div>
+
+          <div class="controls-bar">
+            <button id="patternCornersBtn" disabled>四隅テスト</button>
+            <button id="patternPaletteBtn" disabled>10色パレット表示</button>
+            <button id="patternBlinkBtn" disabled>点滅 / パルステスト</button>
+            <button id="clearBtn" disabled>全消灯 (Clear)</button>
+            <button id="calibrateBtn" disabled style="display:none;">
+              LinnStrument 座標合わせ
+            </button>
+          </div>
+          <div
+            id="calibrationBanner"
+            class="note"
+            style="display:none; color:#fcd34d; font-weight:600; margin-bottom:8px;"
+          ></div>
+
+          <div class="grid-wrap">
+            <div id="padGrid" class="pad-grid"></div>
+          </div>
+        </section>
+
+        <section class="panel">
+          <div
+            style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+            <h2 style="margin:0;">3. イベント &amp; MIDI ログ</h2>
+            <div style="display:flex; gap:8px; align-items:center;">
+              <label class="checkbox-label" style="font-size:12px;">
+              <input type="checkbox" id="rawMidiCheck" />
+              生MIDI表示
+            </label>
+              <button id="clearLogBtn"
+                style="padding:4px 8px; font-size:12px;">ログ消去</button>
+            </div>
+          </div>
+          <div id="logBox" class="log-box"></div>
+        </section>
+      </div>
+    </main>
+
+    <script type="module" src="/app.ts"></script>
+  </body>
+</html>
